@@ -233,6 +233,7 @@ textarea.inp { resize: vertical; line-height: 1.45; }
 /* goal priority: the numbered handle in the side list, and the markers on the globe */
 .rk { flex: none; width: 20px; height: 20px; border-radius: 6px; background: var(--p, var(--mid)); color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; text-shadow: 0 1px 1px rgba(0, 0, 0, .35); cursor: grab; touch-action: none; }
 .rk.off { background: transparent; cursor: inherit; }
+.glabel.picked { z-index: 3; background: rgba(5, 10, 26, .94); border-color: #FFFFFF; box-shadow: 0 0 0 2px rgba(255, 255, 255, .22), 0 6px 16px rgba(0, 0, 0, .55); }
 /* the galaxy: a spiral that climbs, with shaded balls on it */
 .galaxy { flex: none; position: relative; overflow: hidden; margin: 0 10px 4px; }
 .gcap { position: absolute; left: 8px; top: 4px; z-index: 400; font-size: 11px; color: var(--muted); }
@@ -1173,7 +1174,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    if (dW < e) { e = dW; G = east; }',
       '    float dE = asin(clamp(st * sin(LON - f), 0.0, 1.0));',
       '    if (dE < e) { e = dE; G = -east; }',
-      '    e -= HALF - 0.022 * hot - 0.030 * pop - 0.042 * sel;   // a hovered cell swells into its gap; the selected one rises further',
+      '    e -= HALF - 0.022 * hot - 0.030 * pop - 0.052 * sel;   // a hovered cell swells into its gap; the selected one rises further',
       '    float eL = (RC * R - rr) / R;',
       '    if (eL < e) { e = eL; G = normalize(V - N * N.z + vec3(1e-5)); }',
       '',
@@ -1199,7 +1200,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    vec3 nTube = normalize(N * sqrt(max(1.0 - t * t, 0.0)) + G * t * 0.95);',
       '    vec3 tubeCol = chrome(nTube, N, uTint) * (1.0 + 0.25 * hot);',
       '    tubeCol = mix(tubeCol, tcol * (0.55 + 0.8 * tubeCol), tpulse * 0.34 * smoothstep(-0.3, 1.0, t));',
-      '    tubeCol *= 1.0 + 0.22 * sel;',
+      '    tubeCol *= 1.0 + 0.30 * sel;',
       '    vec3 interior = glass(N, tintAmt, hot) * mix(0.70, 1.0, smoothstep(tube, tube * 2.6, e));',
       '    interior *= 1.0 + 0.10 * sel;',
       '    // the tag light is a line just inside the frame, with a faint wash behind it',
@@ -1231,7 +1232,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    vec3 cell = mix(mix(frame, fillPlate, lvl * inside * (1.0 - solid)), plate, solid);',
       '    cell = mix(cell, gap, uCellA[idx].z * 0.72);',
       '    vec3 ball = mix(gap, cell, inTile);',
-      '    ball *= 1.0 - 0.55 * sel * (1.0 - inTile) * exp(-max(-e, 0.0) / 0.022);   // its shadow on the globe around it',
+      '    ball *= 1.0 - 0.65 * sel * (1.0 - inTile) * exp(-max(-e, 0.0) / 0.026);   // its shadow on the globe around it',
       '    // neon edge: the outline of every cell traced in light, as an edge detector would draw it',
       '    float nw = max(tube * 0.085, 1.2 * aa);',
       '    float nline = exp(-pow(e / nw, 2.0)) + 0.8 * exp(-pow((e - tube) / nw, 2.0));',
@@ -1610,8 +1611,11 @@ body.resizing { cursor: col-resize; user-select: none; }
       var o = p.z > 0.2 ? Math.min(1, (p.z - 0.2) / 0.2) : 0;
       if (el.getAttribute('data-dim') === '1') o *= 0.35;
       el.style.opacity = o.toFixed(2);
-      el.style.transform = 'translate(' + (p.x / ZF).toFixed(1) + 'px,' + (p.y / ZF).toFixed(1) + 'px) translate(-50%,-50%)';
-      el.classList.toggle('full', el.classList.contains('r1') ? p.z > 0.3 : (p.z > 0.68 && g.b >= 1 && g.b <= 3));
+      var picked = S.selCell === k, rad = globe.S.half * 0.822, big = rad >= 260;
+      if (picked && p.z > 0.2) el.style.opacity = '1';
+      el.style.transform = 'translate(' + (p.x / ZF).toFixed(1) + 'px,' + ((p.y - (picked ? rad * 0.11 : 0)) / ZF).toFixed(1) + 'px) translate(-50%,' + (picked ? '-100%' : '-50%') + ')';
+      el.classList.toggle('picked', picked);
+      el.classList.toggle('full', picked || (big && (el.classList.contains('r1') ? p.z > 0.3 : (p.z > 0.68 && g.b >= 1 && g.b <= 3))));
     }
     var tg = S.tip != null ? GEO.byKey[S.tip] : null;
     if (tg) {
