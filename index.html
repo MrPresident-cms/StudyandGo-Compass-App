@@ -1044,7 +1044,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       'uniform vec4 uCellA[60];   // fill state, hover, dim, tag',
       'uniform vec4 uCellB[60];   // progress level',
       'uniform int uSel, uPop;',
-      'uniform float uNeon, uFx;',
+      'uniform float uNeon, uFx, uSelAmt;',
       'out vec4 o;',
       'const float PI = 3.14159265;',
       'const float R = ' + R.toFixed(5) + ';',
@@ -1159,7 +1159,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    int idx = b * 10 + int(li);',
       '    float s = uCellA[idx].x;',
       '    float hot = uCellA[idx].y;',
-      '    float sel = (idx == uSel) ? 1.0 : 0.0;',
+      '    float sel = (idx == uSel) ? uSelAmt : 0.0;',
       '    float pop = (idx == uPop) ? uPopAmt : 0.0;',
       '    float st = sin(th);',
       '    vec3 north = normalize(uPole - N * c + vec3(1e-5));',
@@ -1173,7 +1173,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    if (dW < e) { e = dW; G = east; }',
       '    float dE = asin(clamp(st * sin(LON - f), 0.0, 1.0));',
       '    if (dE < e) { e = dE; G = -east; }',
-      '    e -= HALF - 0.022 * hot - 0.030 * pop;   // a hovered cell swells into its gap',
+      '    e -= HALF - 0.022 * hot - 0.030 * pop - 0.042 * sel;   // a hovered cell swells into its gap; the selected one rises further',
       '    float eL = (RC * R - rr) / R;',
       '    if (eL < e) { e = eL; G = normalize(V - N * N.z + vec3(1e-5)); }',
       '',
@@ -1199,9 +1199,9 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    vec3 nTube = normalize(N * sqrt(max(1.0 - t * t, 0.0)) + G * t * 0.95);',
       '    vec3 tubeCol = chrome(nTube, N, uTint) * (1.0 + 0.25 * hot);',
       '    tubeCol = mix(tubeCol, tcol * (0.55 + 0.8 * tubeCol), tpulse * 0.34 * smoothstep(-0.3, 1.0, t));',
-      '    tubeCol = mix(tubeCol, vec3(0.90, 0.96, 1.0) * (0.85 + 0.35 * tubeCol), sel * pulse);',
+      '    tubeCol *= 1.0 + 0.22 * sel;',
       '    vec3 interior = glass(N, tintAmt, hot) * mix(0.70, 1.0, smoothstep(tube, tube * 2.6, e));',
-      '    interior += sel * pulse * vec3(0.55, 0.75, 1.0) * 0.16 * (1.0 - smoothstep(tube, tube * 4.0, e));',
+      '    interior *= 1.0 + 0.10 * sel;',
       '    // the tag light is a line just inside the frame, with a faint wash behind it',
       '    float rim = exp(-pow((e - tube * 1.22) / (tube * 0.30), 2.0));',
       '    interior += tcol * tpulse * (rim + 0.06 * (1.0 - smoothstep(tube, tube * 4.0, e)));',
@@ -1212,7 +1212,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    vec3 nPlate = normalize(N * cos(ang) - G * sin(ang));',
       '    vec3 ptint = (s > 2.5 && uSolid < 0.5) ? uDoneTint : uTint;',
       '    vec3 plate = chrome(nPlate, N, ptint) * (1.0 + 0.12 * hot + 0.6 * pop);',
-      '    plate = mix(plate, vec3(0.92, 0.97, 1.0), sel * pulse * smoothstep(0.25, 0.9, bv));',
+      '    plate *= 1.0 + 0.14 * sel;',
       '',
       '    vec3 gap = glass(N, 0.0, 0.0) * 0.78;',
       '    // a goal in progress fills up inside its frame: the chrome outline stays whole around it',
@@ -1226,12 +1226,12 @@ body.resizing { cursor: col-resize; user-select: none; }
       '    vec3 nFill = normalize(N * cos(lip * lip * 0.9) + G * sin(lip * lip * 0.9));',
       '    vec3 fillPlate = (chrome(nFill, N, uTint) * 0.50 + SGBLUE * (0.52 + 0.20 * N.z)) * (1.0 + 0.12 * hot) * mix(0.72, 1.0, smoothstep(tube, tube * 2.2, e));',
       '    fillPlate += tcol * tpulse * rim * 0.9;',
-      '    fillPlate += sel * pulse * vec3(0.55, 0.75, 1.0) * 0.16 * (1.0 - smoothstep(tube, tube * 4.0, e));',
+      '    fillPlate *= 1.0 + 0.12 * sel;',
       '    fillPlate += vec3(0.80, 0.92, 1.0) * 0.70 * exp(-abs(vv - pr) * 40.0) * step(0.001, pr) * step(pr, 0.995);',
       '    vec3 cell = mix(mix(frame, fillPlate, lvl * inside * (1.0 - solid)), plate, solid);',
-      '    cell = mix(cell, chrome(nPlate, N, vec3(0.80, 0.91, 1.0)) * 1.05 + vec3(0.04, 0.07, 0.12), sel * 0.9);',
       '    cell = mix(cell, gap, uCellA[idx].z * 0.72);',
       '    vec3 ball = mix(gap, cell, inTile);',
+      '    ball *= 1.0 - 0.55 * sel * (1.0 - inTile) * exp(-max(-e, 0.0) / 0.022);   // its shadow on the globe around it',
       '    // neon edge: the outline of every cell traced in light, as an edge detector would draw it',
       '    float nw = max(tube * 0.085, 1.2 * aa);',
       '    float nline = exp(-pow(e / nw, 2.0)) + 0.8 * exp(-pow((e - tube) / nw, 2.0));',
@@ -1293,7 +1293,7 @@ body.resizing { cursor: col-resize; user-select: none; }
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     var U = {};
-    ['uRes', 'uCenter', 'uMouse', 'uHalf', 'uTime', 'uSpin', 'uSolid', 'uFlow', 'uBg', 'uRing', 'uFreeTube', 'uPopAmt', 'uPole', 'uE1', 'uE2', 'uTint', 'uDoneTint', 'uCellA', 'uCellB', 'uSel', 'uPop', 'uNeon', 'uFx'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+    ['uRes', 'uCenter', 'uMouse', 'uHalf', 'uTime', 'uSpin', 'uSolid', 'uFlow', 'uBg', 'uRing', 'uFreeTube', 'uPopAmt', 'uPole', 'uE1', 'uE2', 'uTint', 'uDoneTint', 'uCellA', 'uCellB', 'uSel', 'uPop', 'uNeon', 'uFx', 'uSelAmt'].forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
 
     /* ---------- quaternions: the free tumble on top of the logo pose ---------- */
     function qmul(a, b) {
@@ -1320,7 +1320,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       mouse: [0, 0], mouseTo: [0, 0], ptr: null, hover: -1,
       fill: new Float32Array(60), hot: new Float32Array(60), dim: new Float32Array(60), tag: new Float32Array(60),
       prog: new Float32Array(60), progNow: new Float32Array(60),
-      sel: -1, pop: -1, popT: 1, solid: opt.solid ? 1 : 0,
+      sel: -1, selPrev: -1, selAmt: 0, pop: -1, popT: 1, solid: opt.solid ? 1 : 0,
       tint: opt.tint || [0.62, 0.80, 1.0],
       pole: POLE0, e1: E10, e2: E20, cx: 0, cy: 0, half: 1, dpr: 1
     };
@@ -1449,6 +1449,8 @@ body.resizing { cursor: col-resize; user-select: none; }
       var hk = 1 - Math.exp(-dt * 14);
       for (var i = 0; i < 60; i++) S.hot[i] += ((i === S.hover ? 1 : 0) - S.hot[i]) * hk;
       if (S.popT < 1) S.popT = Math.min(1, S.popT + dt / 0.7);
+      if (S.sel !== S.selPrev) { S.selPrev = S.sel; S.selAmt = 0; }
+      S.selAmt += (1 - S.selAmt) * (1 - Math.exp(-dt * 8));
       S.mouse[0] += (S.mouseTo[0] - S.mouse[0]) * (1 - Math.exp(-dt * 6));
       S.mouse[1] += (S.mouseTo[1] - S.mouse[1]) * (1 - Math.exp(-dt * 6));
 
@@ -1482,6 +1484,7 @@ body.resizing { cursor: col-resize; user-select: none; }
       gl.uniform4fv(U.uCellA, PA);
       gl.uniform4fv(U.uCellB, PB);
       gl.uniform1i(U.uSel, S.sel);
+      gl.uniform1f(U.uSelAmt, S.selAmt);
       gl.uniform1i(U.uPop, S.popT < 1 ? S.pop : -1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (opt.onFrame) opt.onFrame();
